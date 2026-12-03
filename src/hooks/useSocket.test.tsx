@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../context/auth-context';
@@ -18,8 +18,10 @@ vi.mock('socket.io-client', () => ({
   io: mockIo,
 }));
 
-// Must import after mocking
+// The hook reads the socket URL when the module loads.
+vi.stubEnv('VITE_SOCKET_SERVER_URL', 'https://test-socket.example.com');
 const { useSocket } = await import('./useSocket');
+vi.unstubAllEnvs();
 
 const mockGetIdToken = vi.fn().mockResolvedValue('mock-firebase-token');
 
@@ -39,13 +41,12 @@ function createWrapper(user: AuthContextValue['user'] = null) {
 describe('useSocket', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Reset VITE env
-    import.meta.env.VITE_SOCKET_SERVER_URL = 'https://test-socket.example.com';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(undefined));
     window.localStorage.removeItem?.('collab-board-guest-id');
   });
 
   afterEach(() => {
-    delete import.meta.env.VITE_SOCKET_SERVER_URL;
+    vi.unstubAllGlobals();
   });
 
   it('connects as guest when no user is provided', async () => {
@@ -55,9 +56,7 @@ describe('useSocket', () => {
 
     expect(result.current.status).toBe('connecting');
 
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await waitFor(() => expect(mockSocket.connect).toHaveBeenCalled());
 
     expect(mockIo).toHaveBeenCalledWith(
       expect.any(String),
@@ -69,7 +68,6 @@ describe('useSocket', () => {
         }),
       }),
     );
-    expect(mockSocket.connect).toHaveBeenCalled();
   });
 
   it('returns disconnected status when no boardId is provided', () => {
@@ -81,11 +79,7 @@ describe('useSocket', () => {
     expect(result.current.status).toBe('disconnected');
   });
 
-  // Note: VITE_SOCKET_SERVER_URL is captured at module load time as a const.
-  // Testing the "no URL" case would require a separate module reimport.
-  // The logic is tested indirectly: canConnect = Boolean(user && boardId && SOCKET_URL).
-
-  it('starts with connecting status when user, boardId, and URL are present', async () => {
+  it('starts with connecting status when user, boardId, and URL are present', () => {
     const mockUser = { uid: 'u1', getIdToken: mockGetIdToken } as unknown as AuthContextValue['user'];
 
     const { result } = renderHook(() => useSocket('board-1'), {
@@ -103,10 +97,7 @@ describe('useSocket', () => {
       wrapper: createWrapper(mockUser),
     });
 
-    // Wait for async connection setup
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
-    });
+    await waitFor(() => expect(mockSocket.connect).toHaveBeenCalled());
 
     unmount();
 
@@ -122,14 +113,11 @@ describe('useSocket', () => {
       wrapper: createWrapper(mockUser),
     });
 
-    // Wait for async token fetch
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => {
+      const eventNames = mockSocket.on.mock.calls.map((c: unknown[]) => c[0]);
+      expect(eventNames).toContain('connect');
+      expect(eventNames).toContain('disconnect');
+      expect(eventNames).toContain('connect_error');
     });
-
-    const eventNames = mockSocket.on.mock.calls.map((c: unknown[]) => c[0]);
-    expect(eventNames).toContain('connect');
-    expect(eventNames).toContain('disconnect');
-    expect(eventNames).toContain('connect_error');
   });
 });

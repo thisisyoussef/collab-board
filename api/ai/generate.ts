@@ -923,16 +923,14 @@ function getSystemPromptForPrompt(prompt: string): string {
   return isLikelyComplexPlanPrompt(prompt) ? COMPLEX_SYSTEM_PROMPT : SIMPLE_SYSTEM_PROMPT;
 }
 
-function shouldIncludeBoardStateInPrompt(_prompt: string): boolean {
+function shouldIncludeBoardStateInPrompt(): boolean {
   // Always include board state — the model needs it to avoid overlaps and
   // to reference existing objects. The token cost is small relative to the
   // quality improvement.
   return true;
 }
 
-function getPreferredOpenAIToolChoiceForPrompt(
-  _prompt: string,
-): OpenAI.Chat.Completions.ChatCompletionToolChoiceOption {
+function getPreferredOpenAIToolChoiceForPrompt(): OpenAI.Chat.Completions.ChatCompletionToolChoiceOption {
   // Always let the model decide which tools to use. Pre-pinning to a
   // specific tool prevents the model from composing multi-tool responses
   // for creative or nuanced requests.
@@ -1147,8 +1145,8 @@ async function generatePlanCore({
   const isComplexPrompt = isLikelyComplexPlanPrompt(prompt);
   const systemPrompt = getSystemPromptForPrompt(prompt);
   const maxTokens = getMaxTokensForPrompt(prompt);
-  const includeBoardState = shouldIncludeBoardStateInPrompt(prompt);
-  const openAIToolChoice = getPreferredOpenAIToolChoiceForPrompt(prompt);
+  const includeBoardState = shouldIncludeBoardStateInPrompt();
+  const openAIToolChoice = getPreferredOpenAIToolChoiceForPrompt();
   const resolvedModel =
     modelOverride ||
     (provider === 'openai' ? getOpenAIModelNameForPrompt(prompt) : getAnthropicModelNameForPrompt(prompt));

@@ -159,10 +159,7 @@ npm run ab:deploy -- \
   --max-requests 0
 ```
 
-Deploy automation workflow:
-
-- `/Users/youss/Development/gauntlet/collab-board/.github/workflows/ai-benchmark-on-deploy.yml`
-- Triggered on successful production deployment status (and manually via workflow dispatch).
+Run the [AI Deployment Benchmark](../.github/workflows/ai-benchmark-on-deploy.yml) manually from GitHub Actions once benchmark credentials and provider overrides are configured. It uses the public demo URL by default. Set `AB_DEPLOY_BASE_URL` or supply `base_url` to target another trusted deployment. Use `max_requests` to cap the request count. This benchmark runs independently of pull request tests and lint.
 
 Vercel-native trigger (no GitHub Actions):
 
